@@ -1,0 +1,4 @@
+; Options for the PlayStation 3's PPU.
+mptr32
+Target Var(cell64lv2_ptr32) Init(0)
+Use 32-bit pointers and size_t, with 64-bit registers and the 64-bit calling convention.

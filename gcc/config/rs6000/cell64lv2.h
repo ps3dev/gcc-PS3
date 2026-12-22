@@ -352,6 +352,8 @@ extern int dot_symbols;
 	  builtin_define ("__PPC__");			\
 	  builtin_define ("__PPC64__");			\
 	  builtin_define ("__lv2ppu__");			\
+	  if (cell64lv2_ptr32)				\
+	    builtin_define ("__PTR32__");		\
 	  builtin_define ("__powerpc__");		\
 	  builtin_define ("__powerpc64__");		\
 	  if (!DOT_SYMBOLS)				\
@@ -441,10 +443,14 @@ extern int dot_symbols;
 
 /* Must be at least as big as our pointer type.  */
 #undef	SIZE_TYPE
-#define	SIZE_TYPE (TARGET_64BIT ? "long unsigned int" : "unsigned int")
+#define	SIZE_TYPE (TARGET_64BIT && !cell64lv2_ptr32 ? "long unsigned int" : "unsigned int")
 
 #undef	PTRDIFF_TYPE
-#define	PTRDIFF_TYPE (TARGET_64BIT ? "long int" : "int")
+#define	PTRDIFF_TYPE (TARGET_64BIT && !cell64lv2_ptr32 ? "long int" : "int")
+
+/* Addresses in the debug information have the size of the object format.  */
+#undef	DWARF2_ADDR_SIZE
+#define	DWARF2_ADDR_SIZE (TARGET_64BIT ? 8 : 4)
 
 #undef	WCHAR_TYPE
 #define	WCHAR_TYPE (TARGET_64BIT ? "int" : "long int")
