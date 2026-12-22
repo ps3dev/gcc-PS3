@@ -6421,7 +6421,21 @@ build_modify_expr (location_t location, tree lhs, tree lhs_origtype,
 	     are preevaluated before the rest of the assignment expression's
 	     side-effects, because RHS could contain e.g. function calls
 	     that modify LHS.  */
-	  if (TREE_SIDE_EFFECTS (rhs))
+	  if (TREE_SIDE_EFFECTS (rhs)
+	      && TREE_CODE (rhs) == MULT_EXPR
+	      && (modifycode == PLUS_EXPR || modifycode == MINUS_EXPR)
+	      && SCALAR_FLOAT_TYPE_P (TREE_TYPE (rhs))
+	      && flag_fp_contract_mode == FP_CONTRACT_ON)
+	    {
+	      /* Preevaluate the operands and not the product, so that the
+		 product can still be contracted with the addition.  */
+	      tree op0 = save_expr (TREE_OPERAND (rhs, 0));
+	      tree op1 = save_expr (TREE_OPERAND (rhs, 1));
+	      newrhs = build2_loc (EXPR_LOCATION (rhs), MULT_EXPR,
+				   TREE_TYPE (rhs), op0, op1);
+	      rhseval = build2 (COMPOUND_EXPR, TREE_TYPE (op1), op0, op1);
+	    }
+	  else if (TREE_SIDE_EFFECTS (rhs))
 	    {
 	      if (TREE_CODE (rhs) == EXCESS_PRECISION_EXPR)
 		newrhs = save_expr (TREE_OPERAND (rhs, 0));
