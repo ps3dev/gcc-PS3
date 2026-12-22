@@ -443,10 +443,16 @@ extern int dot_symbols;
 
 /* Must be at least as big as our pointer type.  */
 #undef	SIZE_TYPE
-#define	SIZE_TYPE (TARGET_64BIT && !cell64lv2_ptr32 ? "long unsigned int" : "unsigned int")
+#define	SIZE_TYPE (!TARGET_64BIT || cell64lv2_ptr32 ? "unsigned int"	\
+		   : cell64lv2_long32 ? "long long unsigned int"	\
+		   : "long unsigned int")
 
 #undef	PTRDIFF_TYPE
-#define	PTRDIFF_TYPE (TARGET_64BIT && !cell64lv2_ptr32 ? "long int" : "int")
+#define	PTRDIFF_TYPE (!TARGET_64BIT || cell64lv2_ptr32 ? "int"		\
+		      : cell64lv2_long32 ? "long long int" : "long int")
+
+#undef	LONG_TYPE_SIZE
+#define	LONG_TYPE_SIZE (TARGET_32BIT || cell64lv2_long32 ? 32 : 64)
 
 /* Addresses in the debug information have the size of the object format.  */
 #undef	DWARF2_ADDR_SIZE
