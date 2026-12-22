@@ -817,8 +817,7 @@ c_common_post_options (const char **pfilename)
 			     : EXCESS_PRECISION_FAST);
 
   /* ISO C restricts floating-point expression contraction to within
-     source-language expressions (-ffp-contract=on, currently an alias
-     for -ffp-contract=off).  */
+     source-language expressions (-ffp-contract=on).  */
   if (flag_iso
       && !c_dialect_cxx ()
       && (OPTION_SET_P (flag_fp_contract_mode)

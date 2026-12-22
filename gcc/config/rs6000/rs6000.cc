@@ -3642,6 +3642,10 @@ rs6000_option_override_internal (bool global_init_p)
     {
       rs6000_pmode = DImode;
       rs6000_pointer_size = 64;
+#ifdef POWERPC_CELL64LV2
+      if (cell64lv2_ptr32)
+	rs6000_pointer_size = 32;
+#endif
     }
   else
     {
@@ -10718,6 +10722,24 @@ rs6000_emit_move (rtx dest, rtx source, machine_mode mode)
       && !gpc_reg_operand (operands[1], mode))
     operands[1] = force_reg (mode, operands[1]);
 
+  /* Pointers narrower than Pmode: form a symbolic address in a whole
+     register, as for any other pointer, and take its low part.  This comes
+     before the TLS code, which works in Pmode only.  */
+  if (mode == ptr_mode
+      && ptr_mode != Pmode
+      && CONSTANT_P (operands[1])
+      && !CONST_INT_P (operands[1])
+      && GET_CODE (operands[1]) != HIGH
+      && (can_create_pseudo_p () || REG_P (operands[0])))
+    {
+      rtx addr = (can_create_pseudo_p ()
+		  ? gen_reg_rtx (Pmode)
+		  : gen_rtx_REG (Pmode, REGNO (operands[0])));
+      emit_move_insn (addr, convert_memory_address (Pmode, operands[1]));
+      emit_move_insn (operands[0], gen_lowpart (ptr_mode, addr));
+      return;
+    }
+
   /* Recognize the case where operand[1] is a reference to thread-local
      data and load its address to a register.  */
   if (tls_referenced_p (operands[1]))
@@ -17419,12 +17441,14 @@ output_toc (FILE *file, rtx x, int labelno, machine_mode mode)
 	 entirely within `low' and can be stored in one TOC entry.  */
 
       /* It would be easy to make this work, but it doesn't now.  */
-      gcc_assert (!TARGET_64BIT || POINTER_SIZE >= GET_MODE_BITSIZE (mode));
+      gcc_assert (!TARGET_64BIT
+		  || GET_MODE_BITSIZE (Pmode) >= GET_MODE_BITSIZE (mode));
 
-      if (WORDS_BIG_ENDIAN && POINTER_SIZE > GET_MODE_BITSIZE (mode))
+      if (WORDS_BIG_ENDIAN
+	  && GET_MODE_BITSIZE (Pmode) > GET_MODE_BITSIZE (mode))
 	{
 	  low |= high << 32;
-	  low <<= POINTER_SIZE - GET_MODE_BITSIZE (mode);
+	  low <<= GET_MODE_BITSIZE (Pmode) - GET_MODE_BITSIZE (mode);
 	  high = (HOST_WIDE_INT) low >> 32;
 	  low &= 0xffffffff;
 	}
@@ -17442,7 +17466,7 @@ output_toc (FILE *file, rtx x, int labelno, machine_mode mode)
 	}
       else
 	{
-	  if (POINTER_SIZE < GET_MODE_BITSIZE (mode))
+	  if (GET_MODE_BITSIZE (Pmode) < GET_MODE_BITSIZE (mode))
 	    {
 	      if (TARGET_ELF || TARGET_MINIMAL_TOC)
 		fputs ("\t.long ", file);
@@ -20977,7 +21001,8 @@ rs6000_elf_asm_out_constructor (rtx symbol, int priority)
     }
 
   switch_to_section (get_section (section, SECTION_WRITE, NULL));
-  assemble_align (POINTER_SIZE);
+  /* The startup code reads whole words, also with narrower pointers.  */
+  assemble_align (GET_MODE_BITSIZE (Pmode));
 
   if (DEFAULT_ABI == ABI_V4
       && (TARGET_RELOCATABLE || flag_pic > 1))
@@ -20987,7 +21012,7 @@ rs6000_elf_asm_out_constructor (rtx symbol, int priority)
       fputs (")@fixup\n", asm_out_file);
     }
   else
-    assemble_integer (symbol, POINTER_SIZE / BITS_PER_UNIT, POINTER_SIZE, 1);
+    assemble_integer (symbol, GET_MODE_SIZE (Pmode), GET_MODE_BITSIZE (Pmode), 1);
 }
 
 static void rs6000_elf_asm_out_destructor (rtx, int) ATTRIBUTE_UNUSED;
@@ -21008,7 +21033,8 @@ rs6000_elf_asm_out_destructor (rtx symbol, int priority)
     }
 
   switch_to_section (get_section (section, SECTION_WRITE, NULL));
-  assemble_align (POINTER_SIZE);
+  /* The startup code reads whole words, also with narrower pointers.  */
+  assemble_align (GET_MODE_BITSIZE (Pmode));
 
   if (DEFAULT_ABI == ABI_V4
       && (TARGET_RELOCATABLE || flag_pic > 1))
@@ -21018,7 +21044,7 @@ rs6000_elf_asm_out_destructor (rtx symbol, int priority)
       fputs (")@fixup\n", asm_out_file);
     }
   else
-    assemble_integer (symbol, POINTER_SIZE / BITS_PER_UNIT, POINTER_SIZE, 1);
+    assemble_integer (symbol, GET_MODE_SIZE (Pmode), GET_MODE_BITSIZE (Pmode), 1);
 }
 
 void
